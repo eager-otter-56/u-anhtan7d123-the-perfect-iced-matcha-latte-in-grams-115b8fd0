@@ -4,17 +4,11 @@
 
 # The Perfect Iced Matcha Latte in Grams
 
-A small stdlib-only Python program that writes one short iced matcha latte
-recipe (in grams, with whisking and layering steps and a temperature tip)
-to `entry.txt`.
+Text micro entry for make.fun competition
+`u-anhtan7d123-the-perfect-iced-matcha-latte-in-grams-115b8fd0`.
 
-## Run
+`main.py` (stdlib only) writes the exact entry text to `entry.txt`
+under `--output`, `MAKEFUN_OUTPUT_DIR`, or `/output` by default.
+Gate: entry must be at most 500 characters.
 
-```sh
-python3 -P -s main.py                 # writes /output/entry.txt
-python3 -P -s main.py --output DIR    # writes DIR/entry.txt
-MAKEFUN_OUTPUT_DIR=DIR python3 -P -s main.py
-```
-
-`--output` may also name the `.txt` file directly. The program checks the
-entry is 1-500 characters and not only whitespace before writing.
+Run: `python3 main.py --output /tmp/out`

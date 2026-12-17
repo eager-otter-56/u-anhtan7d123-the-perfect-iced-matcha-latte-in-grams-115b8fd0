@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
-"""Write the iced matcha latte recipe entry."""
+"""Write the iced matcha latte entry to entry.txt.
+
+Stdlib-only builder for the make.fun text micro
+u-anhtan7d123-the-perfect-iced-matcha-latte-in-grams-115b8fd0.
+Output resolution, in order: --output (file or directory),
+MAKEFUN_OUTPUT_DIR/entry.txt, then /output/entry.txt.
+The entry is length-checked against the 500-character gate,
+written atomically via a temp file in the same directory, and
+read back for a byte-exact self-check before success is reported.
+"""
 import argparse
 import os
-import sys
+import tempfile
 from pathlib import Path
 
-ENTRY = 'Weigh 5\u202fg ceremonial matcha, whisk 120\u202fg water at 80\u202f°C for 30\u202fs to a frothy green; pour 150\u202fg chilled milk into a 250\u202fmL glass, drizzle 10\u202fg sweetener, then gently layer the matcha foam over the milk, serve. Tip: 80\u202f°C preserves matcha’s umami.'
+ENTRY = "Weigh 5 g ceremonial matcha, whisk 120 g water at 80 °C for 30 s to a frothy green; pour 150 g chilled milk over 80 g ice in a 250 mL glass, drizzle 10 g sweetener, then gently layer the matcha foam over the milk, serve. Tip: 80 °C preserves matcha's umami."
+MAX_CHARS = 500
 
 
-def resolve_output(raw):
-    if raw:
-        p = Path(raw)
+def resolve_output(arg_output):
+    if arg_output:
+        p = Path(arg_output)
         return p if p.suffix == ".txt" else p / "entry.txt"
     env = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if env:
@@ -18,28 +28,34 @@ def resolve_output(raw):
     return Path("/output/entry.txt")
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", default=None, help="Output file or directory")
-    parser.add_argument("--input", default=None, help="Accepted for harness compatibility; unused")
-    args = parser.parse_args(argv)
-
-    if not (1 <= len(ENTRY) <= 500) or not ENTRY.strip():
-        print(f"entry length check failed: {len(ENTRY)} chars", file=sys.stderr)
-        return 1
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default=None)
+    parser.add_argument("--input", default=None)
+    args = parser.parse_args()
+    if not ENTRY.strip():
+        raise SystemExit("entry is empty")
+    if len(ENTRY) > MAX_CHARS:
+        raise SystemExit(f"entry too long: {len(ENTRY)} > {MAX_CHARS}")
     out = resolve_output(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    # Write atomically via a sibling temp file so a grader never sees a
-    # half-written entry, then read back and verify byte-for-byte.
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text(ENTRY, encoding="utf-8")
-    os.replace(tmp, out)
-    if out.read_bytes() != ENTRY.encode("utf-8"):
-        print("read-back verification failed", file=sys.stderr)
-        return 1
-    print(f"wrote {len(ENTRY)} chars to {out}")
-    return 0
+    payload = ENTRY.encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(dir=str(out.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, out)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    # Self-check: read back and require byte-exact round-trip.
+    if out.read_bytes() != payload:
+        raise SystemExit("self-check failed: output differs from entry")
+    print(f"wrote {out} ({len(ENTRY)} chars, {len(payload)} bytes)")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
